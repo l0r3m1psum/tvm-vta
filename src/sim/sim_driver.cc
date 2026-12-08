@@ -23,7 +23,9 @@
  */
 #include <vta/driver.h>
 #include <vta/hw_spec.h>
-#include <tvm/runtime/registry.h>
+#include <tvm/ffi/function.h>
+#include <tvm/ffi/reflection/registry.h>
+#include <tvm/runtime/logging.h>
 #include <vta/sim_tlpp.h>
 #include <type_traits>
 #include <mutex>
@@ -537,21 +539,22 @@ class Device {
   SRAM<VTA_UOP_WIDTH, 1, VTA_UOP_BUFF_DEPTH> uop_;
 };
 
-using tvm::runtime::TVMRetValue;
-using tvm::runtime::TVMArgs;
-
-TVM_REGISTER_GLOBAL("vta.simulator.profiler_clear")
-.set_body([](TVMArgs args, TVMRetValue* rv) {
-    Profiler::ThreadLocal()->Clear();
-  });
-TVM_REGISTER_GLOBAL("vta.simulator.profiler_status")
-.set_body([](TVMArgs args, TVMRetValue* rv) {
-    *rv = Profiler::ThreadLocal()->AsJSON();
-  });
-TVM_REGISTER_GLOBAL("vta.simulator.profiler_debug_mode")
-.set_body([](TVMArgs args, TVMRetValue* rv) {
-    Profiler::ThreadLocal()->debug_flag = args[0];
-  });
+TVM_FFI_STATIC_INIT_BLOCK() {
+  namespace refl = tvm::ffi::reflection;
+  refl::GlobalDef()
+      .def(
+        "vta.simulator.profiler_clear",
+        []() { Profiler::ThreadLocal()->Clear(); }
+      )
+      .def(
+        "vta.simulator.profiler_status",
+        []() -> std::string { return Profiler::ThreadLocal()->AsJSON(); }
+      )
+      .def(
+        "vta.simulator.profiler_debug_mode",
+        [](int64_t flag) { Profiler::ThreadLocal()->debug_flag = flag; }
+      );
+}
 }  // namespace sim
 }  // namespace vta
 
